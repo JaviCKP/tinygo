@@ -84,10 +84,29 @@ func TestListGorootMergeLinksMergeFiles(t *testing.T) {
 		{"missing skip", gorootOverride{mode: gorootMergeFiles, skipFiles: []string{"renamed.go"}}, "renamed.go"},
 		{"missing add", gorootOverride{mode: gorootMergeFiles, addFiles: []string{"absent.go"}}, "absent.go"},
 		{"missing test skip", gorootMergeTestsWith("absent_test.go"), "absent_test.go"},
+		{"missing keep", gorootMergeTestsWith().keep("absent.go"), "absent.go"},
 	} {
 		if _, err := merge(tc.o); err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 			t.Errorf("%s: got error %v, want one mentioning %q", tc.name, err, tc.wantErr)
 		}
+	}
+
+	links, err = merge(gorootMergeTestsWith("generic_test.go").keep("generic.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = map[string]string{
+		"src/pkg/generic.go":  src(goroot, "src/pkg/generic.go"),
+		"src/pkg/all_test.go": src(goroot, "src/pkg/all_test.go"),
+		"src/pkg/impl.go":     src(tinygoroot, "src/pkg/impl.go"),
+	}
+	for dst, wantSrc := range want {
+		if got := links[filepath.FromSlash(dst)]; got != wantSrc {
+			t.Errorf("testsOnly links[%q] = %q, want %q", dst, got, wantSrc)
+		}
+	}
+	if got, ok := links[filepath.FromSlash("src/pkg/generic_test.go")]; ok {
+		t.Errorf("unexpected testsOnly link generic_test.go -> %s", got)
 	}
 }
 
